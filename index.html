@@ -96,7 +96,7 @@
                 <h1 class="text-2xl font-bold tracking-widest mb-2">通關密語</h1>
                 <p class="text-slate-400 text-sm">不是相關人員不能進入喔!</p>
             </div>
-            <input type="password" id="password" class="w-full search-input p-3 rounded-lg text-center mb-4 text-lg tracking-widest" placeholder="••••••••">
+            <input type="password" id="password" class="w-full search-input p-3 rounded-lg text-center mb-4 text-lg tracking-widest" placeholder="••••••••" onkeydown="if(event.key === 'Enter') handleLogin()">
             <button onclick="handleLogin()" id="loginBtn" class="w-full btn-gold text-white font-medium p-3 rounded-lg">進入系統</button>
             <p id="loginError" class="text-red-400 text-sm mt-4 hidden">驗證失敗或系統連線異常</p>
         </div>
@@ -125,14 +125,14 @@
 
         <!-- 搜尋工具列 -->
         <div class="glass-morphism p-6 rounded-xl mb-8 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            <input type="text" id="searchVendor" class="search-input p-3 rounded-lg text-sm" placeholder="搜尋廠商名稱...">
-            <input type="text" id="searchDate" class="search-input p-3 rounded-lg text-sm" placeholder="搜尋票期...">
-            <select id="searchBack" class="search-input p-3 rounded-lg text-sm">
+            <input type="text" id="searchVendor" class="search-input p-3 rounded-lg text-sm" placeholder="搜尋廠商名稱..." onkeydown="if(event.key === 'Enter') filterData()">
+            <input type="text" id="searchDate" class="search-input p-3 rounded-lg text-sm" placeholder="搜尋票期..." onkeydown="if(event.key === 'Enter') filterData()">
+            <select id="searchBack" class="search-input p-3 rounded-lg text-sm" onkeydown="if(event.key === 'Enter') filterData()">
                 <option value="">是否禁背 (全部)</option>
                 <option value="禁背">禁背</option>
                 <option value="不禁背">不禁背</option>
             </select>
-            <select id="searchTransfer" class="search-input p-3 rounded-lg text-sm">
+            <select id="searchTransfer" class="search-input p-3 rounded-lg text-sm" onkeydown="if(event.key === 'Enter') filterData()">
                 <option value="">支付方式 (全部)</option>
                 <option value="支票">支票</option>
                 <option value="匯款">匯款</option>
