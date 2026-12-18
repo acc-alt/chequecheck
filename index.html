@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Herhsin | 廠商支票開立查詢系統</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
-        
         body {
             font-family: 'Noto Sans TC', sans-serif;
             background: #0f172a;
@@ -20,19 +20,17 @@
         .bg-gradient {
             background: radial-gradient(circle at top right, #1e293b 0%, #020617 100%);
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: -1;
+            inset: 0;
+            z-index: -2;
         }
 
         .animated-shape {
-            position: absolute;
+            position: fixed;
             filter: blur(80px);
             opacity: 0.3;
             z-index: -1;
             animation: float 20s infinite alternate;
+            pointer-events: none;
         }
 
         @keyframes float {
@@ -50,8 +48,10 @@
         .search-input {
             background: rgba(15, 23, 42, 0.6);
             border: 1px solid rgba(148, 163, 184, 0.2);
+            color: #e2e8f0;
             transition: all 0.3s ease;
         }
+        .search-input option { background: #0f172a; }
 
         .search-input:focus {
             border-color: #64748b;
@@ -59,24 +59,36 @@
             outline: none;
         }
 
-        .btn-gold {
+        .btn-primary {
             background: linear-gradient(135deg, #94a3b8 0%, #475569 100%);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+        }
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+        .btn-primary:disabled, .btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-add {
+            background: linear-gradient(135deg, #059669 0%, #065f46 100%);
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
-
-        .btn-gold:hover {
+        .btn-add:hover {
             transform: translateY(-2px);
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
         }
 
-        /* 隱藏捲軸但保持滾動 */
-        ::-webkit-scrollbar {
-            width: 6px;
+        .btn-danger {
+            background: linear-gradient(135deg, #e11d48 0%, #9f1239 100%);
         }
-        ::-webkit-scrollbar-thumb {
-            background: #475569;
-            border-radius: 10px;
+
+        .modal-backdrop {
+            background: rgba(2, 6, 23, 0.75);
+            backdrop-filter: blur(4px);
         }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 10px; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-center p-4">
@@ -96,49 +108,55 @@
                 <h1 class="text-2xl font-bold tracking-widest mb-2">通關密語</h1>
                 <p class="text-slate-400 text-sm">不是相關人員不能進入喔!</p>
             </div>
-            <input type="password" id="password" class="w-full search-input p-3 rounded-lg text-center mb-4 text-lg tracking-widest" placeholder="••••••••" onkeydown="if(event.key === 'Enter') handleLogin()">
-            <button onclick="handleLogin()" id="loginBtn" class="w-full btn-gold text-white font-medium p-3 rounded-lg">進入系統</button>
-            <p id="loginError" class="text-red-400 text-sm mt-4 hidden">驗證失敗或系統連線異常</p>
+            <input type="password" id="password" autocomplete="current-password" class="w-full search-input p-3 rounded-lg text-center mb-4 text-lg tracking-widest" placeholder="••••••••">
+            <button id="loginBtn" class="w-full btn-primary text-white font-medium p-3 rounded-lg">進入系統</button>
+            <p id="loginError" class="text-red-400 text-sm mt-4 hidden"></p>
         </div>
     </div>
 
     <!-- 主要查詢內容 -->
-    <div id="mainSection" class="w-full max-w-6xl hidden animate__animated animate__fadeInUp">
-        <div class="flex justify-between items-center mb-8">
+    <div id="mainSection" class="w-full max-w-7xl hidden animate__animated animate__fadeInUp">
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-8">
             <div>
                 <h2 class="text-3xl font-light tracking-tight">廠商支票開立查詢</h2>
                 <p class="text-slate-400 mt-1">Cheque Check</p>
-            </div>  
+            </div>
             <div class="flex items-center gap-4">
                 <span id="loadingStatus" class="text-xs text-amber-400 hidden animate-pulse">數據同步中...</span>
-                <!-- 調整後的按鈕區塊 -->
-                <button onclick="loadData()" class="flex items-center gap-1 text-slate-400 hover:text-emerald-400 transition-colors text-sm">
+                <button id="addBtn" class="btn-add flex items-center gap-1 text-white text-sm font-medium px-4 py-2 rounded-lg">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.253 8H18" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    新增資料
+                </button>
+                <button id="refreshBtn" class="flex items-center gap-1 text-slate-400 hover:text-emerald-400 transition-colors text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
                     重新整理
                 </button>
                 <span class="text-slate-600">|</span>
-                <button onclick="logout()" class="text-slate-400 hover:text-rose-400 transition-colors text-sm">安全登出</button>
+                <button id="logoutBtn" class="text-slate-400 hover:text-rose-400 transition-colors text-sm">安全登出</button>
             </div>
         </div>
 
         <!-- 搜尋工具列 -->
-        <div class="glass-morphism p-6 rounded-xl mb-8 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            <input type="text" id="searchVendor" class="search-input p-3 rounded-lg text-sm" placeholder="搜尋廠商名稱..." onkeydown="if(event.key === 'Enter') filterData()">
-            <input type="text" id="searchDate" class="search-input p-3 rounded-lg text-sm" placeholder="搜尋票期..." onkeydown="if(event.key === 'Enter') filterData()">
-            <select id="searchBack" class="search-input p-3 rounded-lg text-sm" onkeydown="if(event.key === 'Enter') filterData()">
+        <div class="glass-morphism p-6 rounded-xl mb-4 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <input type="text" id="searchVendor" class="search-input p-3 rounded-lg text-sm lg:col-span-2" placeholder="搜尋廠商名稱...">
+            <input type="text" id="searchDate" class="search-input p-3 rounded-lg text-sm" placeholder="搜尋票期...">
+            <select id="searchBack" class="search-input p-3 rounded-lg text-sm">
                 <option value="">是否禁背 (全部)</option>
                 <option value="禁背">禁背</option>
                 <option value="不禁背">不禁背</option>
             </select>
-            <select id="searchTransfer" class="search-input p-3 rounded-lg text-sm" onkeydown="if(event.key === 'Enter') filterData()">
+            <select id="searchTransfer" class="search-input p-3 rounded-lg text-sm">
                 <option value="">支付方式 (全部)</option>
                 <option value="支票">支票</option>
                 <option value="匯款">匯款</option>
             </select>
-            <button onclick="filterData()" class="btn-gold text-white rounded-lg p-3 text-sm font-medium">執行檢索</button>
+            <button id="clearFilterBtn" class="search-input rounded-lg p-3 text-sm text-slate-300 hover:text-white">清除條件</button>
         </div>
+        <p id="resultCount" class="text-slate-500 text-xs mb-3 px-1"></p>
 
         <!-- 資料表格 -->
         <div class="glass-morphism rounded-xl overflow-hidden">
@@ -151,168 +169,439 @@
                             <th class="p-4 font-medium text-center">是否禁背</th>
                             <th class="p-4 font-medium text-center">支付方式</th>
                             <th class="p-4 font-medium">支票地址</th>
+                            <th class="p-4 font-medium text-center w-28">操作</th>
                         </tr>
                     </thead>
                     <tbody id="dataTableBody" class="text-slate-300">
                         <tr>
-                            <td colspan="5" class="p-20 text-center text-slate-500 text-lg">
-                                等我一下...
-                            </td>
+                            <td colspan="6" class="p-20 text-center text-slate-500 text-lg">等我一下...</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
         </div>
-        <p class="mt-4 text-slate-500 text-xs text-center italic">© 2026 財務部 - 所有資料均受加密保護</p>
+        <p class="mt-4 text-slate-500 text-xs text-center italic">© 2026 財務部 - 僅限授權人員使用</p>
     </div>
+
+    <!-- 新增 / 編輯 視窗 -->
+    <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+        <form id="editForm" class="glass-morphism w-full max-w-lg rounded-2xl p-6 animate__animated animate__zoomIn animate__faster" novalidate>
+            <h3 id="editTitle" class="text-xl font-medium mb-6">新增資料</h3>
+            <div class="space-y-4">
+                <label class="block">
+                    <span class="text-sm text-slate-400">廠商名稱 <span class="text-rose-400">*</span></span>
+                    <input type="text" name="廠商名稱" maxlength="500" class="search-input w-full p-3 rounded-lg mt-1 text-sm" required>
+                </label>
+                <label class="block">
+                    <span class="text-sm text-slate-400">票期</span>
+                    <input type="text" name="票期" maxlength="500" class="search-input w-full p-3 rounded-lg mt-1 text-sm" placeholder="例如：月結 30 天">
+                </label>
+                <div class="grid grid-cols-2 gap-4">
+                    <label class="block">
+                        <span class="text-sm text-slate-400">是否禁背</span>
+                        <select name="是否禁背" class="search-input w-full p-3 rounded-lg mt-1 text-sm">
+                            <option value="不禁背">不禁背</option>
+                            <option value="禁背">禁背</option>
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="text-sm text-slate-400">支付方式</span>
+                        <select name="支付方式" class="search-input w-full p-3 rounded-lg mt-1 text-sm">
+                            <option value="匯款">匯款</option>
+                            <option value="支票">支票</option>
+                        </select>
+                    </label>
+                </div>
+                <label class="block">
+                    <span class="text-sm text-slate-400">支票地址</span>
+                    <textarea name="支票地址" rows="2" maxlength="500" class="search-input w-full p-3 rounded-lg mt-1 text-sm resize-none"></textarea>
+                </label>
+            </div>
+            <p id="editError" class="text-red-400 text-sm mt-4 hidden"></p>
+            <div class="flex justify-end gap-3 mt-6">
+                <button type="button" data-close-modal class="px-5 py-2 rounded-lg text-sm text-slate-300 hover:text-white">取消</button>
+                <button type="submit" id="saveBtn" class="btn-primary px-6 py-2 rounded-lg text-sm text-white font-medium">儲存</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 刪除確認視窗 -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+        <div class="glass-morphism w-full max-w-sm rounded-2xl p-6 text-center animate__animated animate__zoomIn animate__faster">
+            <div class="w-14 h-14 rounded-full bg-rose-900/40 flex items-center justify-center mx-auto mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-medium mb-2">確定要刪除？</h3>
+            <p class="text-slate-400 text-sm mb-1">即將刪除廠商：</p>
+            <p id="deleteName" class="text-white font-medium mb-4 break-all"></p>
+            <p class="text-rose-300/80 text-xs mb-6">刪除後會從試算表移除此列，無法復原。</p>
+            <p id="deleteError" class="text-red-400 text-sm mb-4 hidden"></p>
+            <div class="flex justify-center gap-3">
+                <button type="button" data-close-modal class="px-5 py-2 rounded-lg text-sm text-slate-300 hover:text-white">取消</button>
+                <button type="button" id="confirmDeleteBtn" class="btn-danger px-6 py-2 rounded-lg text-sm text-white font-medium">確定刪除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示訊息 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] hidden px-5 py-3 rounded-lg text-sm shadow-lg"></div>
 
     <script>
         // --- 設定區 ---
-        const API_URL = "https://script.google.com/macros/s/AKfycbylk73vwxW60415TueOHesUBwR-oa4Y5NdTpBqZvOQ8XqmwazPJFPLNAA7n0iSOm6jD/exec"; 
-        
-        let allData = [];
-        let currentPwd = "";
+        const API_URL = "https://script.google.com/macros/s/AKfycbylk73vwxW60415TueOHesUBwR-oa4Y5NdTpBqZvOQ8XqmwazPJFPLNAA7n0iSOm6jD/exec";
+        const TOKEN_KEY = 'chequecheck_token';
+        const FIELDS = ['廠商名稱', '票期', '是否禁背', '支付方式', '支票地址'];
 
-        // 使用更穩定、能處理跳轉的請求機制
-        function callApi(params) {
-            return new Promise((resolve, reject) => {
-                const queryString = Object.keys(params)
-                    .map(key => encodeURIComponent(key) + '=' + encodeURIComponent(params[key]))
-                    .join('&');
-                
-                const xhr = new XMLHttpRequest();
-                xhr.open("GET", `${API_URL}?${queryString}`, true);
-                // GAS 需要跟隨 Redirect，XMLHttpRequest 預設會處理
-                xhr.onreadystatechange = function () {
-                    if (xhr.readyState === 4) {
-                        if (xhr.status === 200) {
-                            try {
-                                resolve(JSON.parse(xhr.responseText));
-                            } catch (e) {
-                                reject("資料格式解析失敗");
-                            }
-                        } else {
-                            reject("連線失敗，狀態碼: " + xhr.status);
-                        }
-                    }
-                };
-                xhr.onerror = function () {
-                    reject("連線異常，請確認 API URL 部署是否為「所有人」存取。");
-                };
-                xhr.send();
-            });
+        let allData = [];
+        let token = '';
+        let editingId = null;   // null = 新增模式
+        let deletingId = null;
+
+        const $ = id => document.getElementById(id);
+
+        // --- 工具 ---
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
-        // 登入邏輯
-        async function handleLogin() {
-            const pwdInput = document.getElementById('password');
-            const pwd = pwdInput.value;
-            const btn = document.getElementById('loginBtn');
-            const error = document.getElementById('loginError');
+        // 空值的顯示預設，讓「顯示」和「篩選」的結果一致
+        const backOf = row => row.是否禁背 || '不禁背';
+        const payOf = row => row.支付方式 || '匯款';
 
-            if (!pwd) return;
+        function saveToken(t) {
+            token = t;
+            try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* 部分瀏覽器不可用 */ }
+        }
+        function loadToken() {
+            try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+        }
+
+        let toastTimer;
+        function showToast(msg, type = 'success') {
+            const el = $('toast');
+            el.textContent = msg;
+            el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-5 py-3 rounded-lg text-sm shadow-lg ' +
+                (type === 'success' ? 'bg-emerald-800 text-emerald-50' : 'bg-rose-800 text-rose-50');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+        }
+
+        // --- API ---
+        class ApiError extends Error {
+            constructor(message, code) { super(message); this.code = code; }
+        }
+
+        // 用 POST + text/plain：密碼不會出現在網址列/紀錄中，也不會觸發 CORS 預檢
+        async function callApi(action, payload = {}) {
+            let res;
+            try {
+                res = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action, token, ...payload })
+                });
+            } catch (e) {
+                throw new ApiError('無法連線至伺服器，請確認網路或 GAS 部署權限為「所有人」');
+            }
+            if (!res.ok) throw new ApiError('連線失敗，狀態碼：' + res.status);
+
+            let data;
+            try {
+                data = await res.json();
+            } catch (e) {
+                throw new ApiError('伺服器回應格式錯誤，請確認 GAS 已部署最新版本');
+            }
+
+            if (data.error === 'AUTH') {
+                sessionExpired(data.message);
+                throw new ApiError(data.message || '請重新登入', 'AUTH');
+            }
+            if (!data.success) throw new ApiError(data.error || '操作失敗');
+            return data;
+        }
+
+        // --- 登入 / 登出 ---
+        async function handleLogin() {
+            const pwdInput = $('password');
+            const pwd = pwdInput.value;
+            const btn = $('loginBtn');
+            if (!pwd || btn.disabled) return;
 
             btn.disabled = true;
-            btn.innerText = "驗證中...";
-            error.classList.add('hidden');
-            
-            try {
-                const result = await callApi({ action: 'login', password: pwd });
+            btn.innerText = '驗證中...';
+            $('loginError').classList.add('hidden');
 
-                if (result.success) {
-                    currentPwd = pwd;
-                    document.getElementById('loginSection').classList.add('hidden');
-                    document.getElementById('mainSection').classList.remove('hidden');
-                    loadData(); 
-                } else {
-                    showError("存取代碼錯誤，請重新輸入");
-                    pwdInput.value = "";
-                }
+            try {
+                const result = await callApi('login', { password: pwd });
+                saveToken(result.token);
+                pwdInput.value = '';
+                showMain();
             } catch (e) {
-                console.error("Login Error:", e);
-                showError("無法連線至 Google 伺服器，請確保 GAS 部署權限為「所有人」。");
+                showLoginError(e.message);
+                pwdInput.value = '';
+                pwdInput.focus();
             } finally {
                 btn.disabled = false;
-                btn.innerText = "進入系統";
+                btn.innerText = '進入系統';
             }
         }
 
-        function showError(msg) {
-            const error = document.getElementById('loginError');
-            error.innerText = msg;
-            error.classList.remove('hidden');
+        function showLoginError(msg) {
+            const el = $('loginError');
+            el.innerText = msg;
+            el.classList.remove('hidden');
         }
 
-        // 載入資料
+        function showMain() {
+            $('loginSection').classList.add('hidden');
+            $('mainSection').classList.remove('hidden');
+            loadData();
+        }
+
+        function showLogin() {
+            closeModals();
+            allData = [];
+            $('mainSection').classList.add('hidden');
+            $('loginSection').classList.remove('hidden');
+            $('password').focus();
+        }
+
+        function sessionExpired(msg) {
+            saveToken('');
+            showLogin();
+            showLoginError(msg || '登入已逾時，請重新登入');
+        }
+
+        async function logout() {
+            const t = token;
+            saveToken('');
+            showLogin();
+            try { await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'logout', token: t }) }); } catch (e) { /* 忽略 */ }
+        }
+
+        // --- 資料載入與顯示 ---
         async function loadData() {
-            const status = document.getElementById('loadingStatus');
+            const status = $('loadingStatus');
             status.classList.remove('hidden');
-            
             try {
-                const data = await callApi({ action: 'getData', password: currentPwd });
-                
-                if (Array.isArray(data)) {
-                    allData = data;
-                    renderTable(data);
-                } else {
-                    throw new Error("Invalid Data Format");
-                }
+                const result = await callApi('list');
+                allData = Array.isArray(result.data) ? result.data : [];
+                applyFilters();
             } catch (e) {
-                console.error("Data Load Error:", e);
-                const tbody = document.getElementById('dataTableBody');
-                tbody.innerHTML = '<tr><td colspan="5" class="p-10 text-center text-red-400">連線逾時，請確認網路環境或重新整理頁面</td></tr>';
+                if (e.code === 'AUTH') return;
+                $('dataTableBody').innerHTML =
+                    `<tr><td colspan="6" class="p-10 text-center text-red-400">${escapeHtml(e.message)}</td></tr>`;
+                $('resultCount').textContent = '';
             } finally {
                 status.classList.add('hidden');
             }
         }
 
-        // 渲染表格
         function renderTable(data) {
-            const tbody = document.getElementById('dataTableBody');
-            if (!data || data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="p-10 text-center text-slate-500">查無相符資料</td></tr>';
+            const tbody = $('dataTableBody');
+            $('resultCount').textContent = `顯示 ${data.length} 筆 / 共 ${allData.length} 筆`;
+
+            if (!data.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="p-10 text-center text-slate-500">查無相符資料</td></tr>';
                 return;
             }
 
-            tbody.innerHTML = data.map((row, index) => `
-                <tr class="border-t border-slate-700/50 hover:bg-slate-700/20 transition-colors animate__animated animate__fadeIn" style="animation-delay: ${index * 0.02}s">
-                    <td class="p-4 font-medium text-white">${row.廠商名稱 || '-'}</td>
-                    <td class="p-4 text-slate-400">${row.票期 || '-'}</td>
+            tbody.innerHTML = data.map((row, index) => {
+                const back = backOf(row);
+                const pay = payOf(row);
+                return `
+                <tr class="border-t border-slate-700/50 hover:bg-slate-700/20 transition-colors animate__animated animate__fadeIn" style="animation-delay: ${Math.min(index, 25) * 0.02}s">
+                    <td class="p-4 font-medium text-white">${escapeHtml(row.廠商名稱 || '-')}</td>
+                    <td class="p-4 text-slate-400">${escapeHtml(row.票期 || '-')}</td>
                     <td class="p-4 text-center">
-                        <span class="px-3 py-1 rounded-full text-[14px] ${row.是否禁背 === '禁背' ? 'bg-amber-900/30 text-amber-400 border border-amber-800/30' : 'bg-red-700/30 text-red-400 border border-red-600/30'}">
-                            ${row.是否禁背 || '不禁背'}
-                        </span>
+                        <span class="px-3 py-1 rounded-full text-[14px] whitespace-nowrap ${back === '禁背' ? 'bg-amber-900/30 text-amber-400 border border-amber-800/30' : 'bg-red-700/30 text-red-400 border border-red-600/30'}">${escapeHtml(back)}</span>
                     </td>
                     <td class="p-4 text-center">
-                        <span class="px-3 py-1 rounded-full text-[14px] ${row.支付方式 === '支票' ? 'bg-green-900/30 text-green-400 border border-green-800/30' : 'bg-slate-800 text-slate-500'}">
-                            ${row.支付方式 || '匯款'}
-                        </span>
+                        <span class="px-3 py-1 rounded-full text-[14px] whitespace-nowrap ${pay === '支票' ? 'bg-green-900/30 text-green-400 border border-green-800/30' : 'bg-slate-800 text-slate-500'}">${escapeHtml(pay)}</span>
                     </td>
-                    <td class="p-4 text-base text-slate-400 truncate max-w-xs">${row.支票地址 || '-'}</td>
-                </tr>
-            `).join('');
+                    <td class="p-4 text-base text-slate-400 truncate max-w-xs" title="${escapeHtml(row.支票地址 || '')}">${escapeHtml(row.支票地址 || '-')}</td>
+                    <td class="p-4">
+                        <div class="flex justify-center gap-1">
+                            <button data-action="edit" data-id="${escapeHtml(row.id)}" title="編輯" class="p-2 rounded-lg text-slate-400 hover:text-sky-400 hover:bg-slate-700/50 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828A2 2 0 0110.414 16.414L7 17l.586-3.414A2 2 0 019 13z" /></svg>
+                            </button>
+                            <button data-action="delete" data-id="${escapeHtml(row.id)}" title="刪除" class="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-700/50 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                            </button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
         }
 
-        // 過濾搜尋
-        function filterData() {
-            const v = document.getElementById('searchVendor').value.toLowerCase();
-            const d = document.getElementById('searchDate').value.toLowerCase();
-            const b = document.getElementById('searchBack').value;
-            const t = document.getElementById('searchTransfer').value;
+        function applyFilters() {
+            const v = $('searchVendor').value.trim().toLowerCase();
+            const d = $('searchDate').value.trim().toLowerCase();
+            const b = $('searchBack').value;
+            const t = $('searchTransfer').value;
 
-            const filtered = allData.filter(item => {
-                const vendorMatch = (item.廠商名稱 || "").toLowerCase().includes(v);
-                const dateMatch = (item.票期 || "").toLowerCase().includes(d);
-                const backMatch = (b === "" || item.是否禁背 === b);
-                const transMatch = (t === "" || item.支付方式 === t);
-                return vendorMatch && dateMatch && backMatch && transMatch;
-            });
+            const filtered = allData.filter(item =>
+                String(item.廠商名稱 || '').toLowerCase().includes(v) &&
+                String(item.票期 || '').toLowerCase().includes(d) &&
+                (b === '' || backOf(item) === b) &&
+                (t === '' || payOf(item) === t)
+            );
             renderTable(filtered);
         }
 
-        function logout() {
-            location.reload();
+        function clearFilters() {
+            $('searchVendor').value = '';
+            $('searchDate').value = '';
+            $('searchBack').value = '';
+            $('searchTransfer').value = '';
+            applyFilters();
         }
+
+        // --- 視窗 ---
+        function openModal(id) {
+            const m = $(id);
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+        function closeModals() {
+            ['editModal', 'deleteModal'].forEach(id => {
+                $(id).classList.add('hidden');
+                $(id).classList.remove('flex');
+            });
+            editingId = null;
+            deletingId = null;
+        }
+
+        function openEdit(id) {
+            const form = $('editForm');
+            form.reset();
+            $('editError').classList.add('hidden');
+
+            if (id) {
+                const row = allData.find(r => r.id === id);
+                if (!row) return showToast('找不到這筆資料，請重新整理', 'error');
+                editingId = id;
+                $('editTitle').textContent = '編輯資料';
+                form.elements['廠商名稱'].value = row.廠商名稱 || '';
+                form.elements['票期'].value = row.票期 || '';
+                form.elements['是否禁背'].value = backOf(row);
+                form.elements['支付方式'].value = payOf(row);
+                form.elements['支票地址'].value = row.支票地址 || '';
+            } else {
+                editingId = null;
+                $('editTitle').textContent = '新增資料';
+            }
+            openModal('editModal');
+            setTimeout(() => form.elements['廠商名稱'].focus(), 50);
+        }
+
+        async function saveEdit(e) {
+            e.preventDefault();
+            const form = $('editForm');
+            const btn = $('saveBtn');
+            const err = $('editError');
+            if (btn.disabled) return;
+
+            const record = {};
+            FIELDS.forEach(f => { record[f] = form.elements[f].value.trim(); });
+            if (!record.廠商名稱) {
+                err.textContent = '請填寫廠商名稱';
+                err.classList.remove('hidden');
+                form.elements['廠商名稱'].focus();
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = '儲存中...';
+            err.classList.add('hidden');
+            const isEdit = !!editingId;
+
+            try {
+                if (isEdit) {
+                    await callApi('update', { id: editingId, record });
+                } else {
+                    await callApi('create', { record });
+                }
+                closeModals();
+                showToast(isEdit ? '已更新資料' : '已新增資料');
+                await loadData();
+            } catch (e2) {
+                if (e2.code === 'AUTH') return;
+                err.textContent = e2.message;
+                err.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '儲存';
+            }
+        }
+
+        function openDelete(id) {
+            const row = allData.find(r => r.id === id);
+            if (!row) return showToast('找不到這筆資料，請重新整理', 'error');
+            deletingId = id;
+            $('deleteName').textContent = row.廠商名稱 || '(未命名)';
+            $('deleteError').classList.add('hidden');
+            openModal('deleteModal');
+        }
+
+        async function confirmDelete() {
+            const btn = $('confirmDeleteBtn');
+            if (btn.disabled || !deletingId) return;
+            btn.disabled = true;
+            btn.textContent = '刪除中...';
+            try {
+                await callApi('delete', { id: deletingId });
+                closeModals();
+                showToast('已刪除資料');
+                await loadData();
+            } catch (e) {
+                if (e.code === 'AUTH') return;
+                const err = $('deleteError');
+                err.textContent = e.message;
+                err.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '確定刪除';
+            }
+        }
+
+        // --- 事件綁定 ---
+        $('loginBtn').addEventListener('click', handleLogin);
+        $('password').addEventListener('keydown', e => { if (e.key === 'Enter') handleLogin(); });
+        $('refreshBtn').addEventListener('click', loadData);
+        $('logoutBtn').addEventListener('click', logout);
+        $('addBtn').addEventListener('click', () => openEdit(null));
+        $('clearFilterBtn').addEventListener('click', clearFilters);
+        $('editForm').addEventListener('submit', saveEdit);
+        $('confirmDeleteBtn').addEventListener('click', confirmDelete);
+
+        // 輸入時即時篩選
+        ['searchVendor', 'searchDate'].forEach(id => $(id).addEventListener('input', applyFilters));
+        ['searchBack', 'searchTransfer'].forEach(id => $(id).addEventListener('change', applyFilters));
+
+        // 表格內的編輯 / 刪除按鈕（事件委派）
+        $('dataTableBody').addEventListener('click', e => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            if (btn.dataset.action === 'edit') openEdit(btn.dataset.id);
+            if (btn.dataset.action === 'delete') openDelete(btn.dataset.id);
+        });
+
+        // 關閉視窗：取消按鈕、點背景、按 Esc
+        document.querySelectorAll('[data-close-modal]').forEach(b => b.addEventListener('click', closeModals));
+        ['editModal', 'deleteModal'].forEach(id => $(id).addEventListener('click', e => { if (e.target.id === id) closeModals(); }));
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+
+        // 同一分頁重新整理時保留登入狀態（關閉分頁即失效）
+        const saved = loadToken();
+        if (saved) { token = saved; showMain(); }
     </script>
 </body>
 </html>
